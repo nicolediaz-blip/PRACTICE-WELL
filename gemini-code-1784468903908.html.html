@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BioFlix: Mitosis Challenge</title>
+    <style>
+        /* --- DESIGN SYSTEM (Netflix-inspired Science Theme) --- */
+        :root {
+            --bg-dark: #141414;
+            --netflix-red: #E50914;
+            --neon-blue: #00D2FF;
+            --neon-green: #39FF14;
+            --text-light: #F5F5F1;
+            --card-bg: rgba(30, 30, 30, 0.85);
+            --bio-purple: #9b59b6;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* --- CELL ANIMATED BACKGROUND --- */
+        .cell-bg {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            overflow: hidden;
+            opacity: 0.1;
+            pointer-events: none;
+        }
+
+        .organelle {
+            position: absolute;
+            border-radius: 50%;
+            background: radial-gradient(circle, var(--neon-blue) 0%, transparent 70%);
+            animation: floatAround 20s infinite ease-in-out;
+        }
+
+        @keyframes floatAround {
+            0%, 100% { transform: translateY(0) translateX(0); }
+            50% { transform: translateY(-30px) translateX(20px); }
+        }
+
+        /* --- SCREEN MANAGEMENT --- */
+        .screen {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            max-width: 1024px;
+            max-height: 768px;
+            z-index: 10;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        h1 {
+            font-size: 3.5rem;
+            color: var(--netflix-red);
+            text-shadow: 0 0 15px rgba(229, 9, 20, 0.6);
+            margin-bottom: 5px;
+            font-weight: 800;
+        }
+
+        .subtitle {
+            font-size: 1.1rem;
+            margin-bottom: 25px;
+            color: #A3A3A3;
+            max-width: 600px;
+        }
+
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            width: 280px;
+        }
+
+        .btn {
+            background-color: var(--netflix-red);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            text-transform: uppercase;
+        }
+
+        .btn:hover {
+            transform: scale(1.05);
+            background-color: #ff1f29;
+            box-shadow: 0 0 15px var(--netflix-red);
+        }
+
+        .btn-secondary {
+            background-color: #333;
+            border: 1px solid #555;
+        }
+
+        .btn-secondary:hover {
+            background-color: #444;
+            box-shadow: 0 0 15px #555;
+        }
+
+        /* --- HUD / TOP BAR --- */
+        .hud {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--card-bg);
+            padding: 12px 20px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            border: 1px solid #333;
+        }
+
+        .hud-item {
+            font-size: 1.1rem;
+            font-weight: bold;
+        }
+
+        .hud-item span {
+            color: var(--neon-blue);
+        }
+
+        .progress-container {
+            width: 100%;
+            background-color: #333;
+            border-radius: 10px;
+            height: 10px;
+            margin-bottom: 15px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--netflix-red), var(--neon-blue));
+            transition: width 0.4s ease;
+        }
+
+        /* --- GAMEPLAY WORKSPACE --- */
+        .game-container {
+            flex: 1;
+            width: 100%;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 2px solid #333;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* --- SCIENCE FACT BOX --- */
+        .fact-box {
+            width: 100%;
+            background: rgba(0, 210, 255, 0.1);
+            border-left: 5px solid var(--neon-blue);
+            padding: 12px;
+            border-radius: 0 8px 8px 0;
+            margin-top: 15px;
+            text-align: left;
+            font-size: 1rem;
+        }
+
+        /* --- MITOSIS VECTOR GRAPHICS --- */
+        .cell-membrane-interaction {
+            width: 440px;
+            height: 440px;
+            border: 4px solid #d1a153;
+            border-radius: 50%;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #fdf5e6;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.1);
+        }
+
+        /* Spindle Fibers from Image */
+        .spindle-pole-top, .spindle-pole-bottom {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            background: #f1c40f;
+            border-radius: 50%;
+            left: calc(50% - 15px);
+            box-shadow: 0 0 15px #f1c40f;
+        }
+        .spindle-pole-top { top: 10px; }
+        .spindle-pole-bottom { bottom: 10px; }
+
+        .nucleus-zone {
+            width: 240px;
+            height: 240px;
+            border: 3px dashed var(--neon-blue);
+            border-radius: 50%;
+            position: absolute;
+            background: rgba(0, 210, 255, 0.08);
+            pointer-events: none;
+        }
+
+        /* Loose Chromatin Threads (Stage 1) */
+        .chromatin-strand {
+            width: 50px;
+            height: 10px;
+            border-radius: 5px;
+            position: absolute;
+            cursor: grab;
+            z-index: 60;
+        }
+        .strand-left { transform: rotate(35deg); background: #34495e; }
+        .strand-right { transform: rotate(-35deg); background: #7f8c8d; }
+
+        /* Perfect X Chromosome Graphic */
+        .chromosome {
+            width: 45px;
+            height: 45px;
+            position: absolute;
+            cursor: grab;
+            z-index: 50;
+        }
+        .chr-x {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+        .chr-x::before, .chr-x::after {
+            content: '';
+            position: absolute;
+            width: 8px;
+            height: 45px;
+            background: var(--bio-purple);
+            border-radius: 4px;
+            left: 18px;
+        }
+        .chr-x::before { transform: rotate(45deg); }
+        .chr-x::after { transform: rotate(-45deg); }
+
+        /* Stage 2 Mid Line (Highly Visible) */
+        .metaphase-plate {
+            position: absolute;
+            width: 90%;
+            height: 4px;
+            background: var(--neon-green);
+            top: 50%;
+            left: 5%;
+            margin-top: -2px;
+            box-shadow: 0 0 10px var(--neon-green), 0 0 20px var(--neon-green);
+            z-index: 10;
+        }
+
+        /* Stage 3 Split V-Shaped Chromatids */
+        .chromatid-v {
+            width: 30px;
+            height: 30px;
+            position: absolute;
+            cursor: grab;
+            z-index: 50;
+        }
+        .v-shape {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+        .v-shape::before, .v-shape::after {
+            content: '';
+            position: absolute;
+            width: 7px;
+            height: 25px;
+            background: var(--bio-purple);
+            border-radius: 3px;
+        }
+        /* Points toward the poles when pulling away */
+        .pull-up::before { transform: rotate(30deg); left: 5px; top: 0; }
+        .pull-up::after { transform: rotate(-30deg); right: 5px; top: 0; }
+        
+        .pull-down::before { transform: rotate(-30deg); left: 5px; bottom: 0; }
+        .pull-down::after { transform: rotate(30deg); right: 5px; bottom: 0; }
+
+        /* Stage 4 Telophase Pinching Shape */
+        .telophase-cell {
+            width: 240px;
+            height: 440px;
+            background: #fdf5e6;
+            border: 4px solid #d1a153;
+            border-radius: 120px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 40px 0;
+            align-items: center;
+        }
+        .telophase-cell::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: -4px;
+            width: calc(100% + 8px);
+            height: 20px;
+            background: var(--bg-dark);
+            border-top: 4px solid #d1a153;
+            border-bottom: 4px solid #d1a153;
+            transform: translateY(-50%);
+        }
+
+        .telo-nucleus {
+            width: 130px;
+            height: 130px;
+            border: 3px dashed var(--neon-blue);
+            border-radius: 50%;
+            background: rgba(0, 210, 255, 0.05);
+            position: relative;
+            z-index: 10;
+        }
+
+        /* Stage 5 Cytokinesis Layout */
+        .cytokinesis-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+        }
+        .pinch-cell {
+            width: 500px;
+            height: 250px;
+            background: #fdf5e6;
+            border: 5px solid #d1a153;
+            border-radius: 125px;
+            position: relative;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 50px;
+            align-items: center;
+        }
+        .pinch-handle {
+            position: absolute;
+            left: 50%;
+            top: 0;
+            width: 24px;
+            height: 100%;
+            background: var(--netflix-red);
+            cursor: ew-resize;
+            transform: translateX(-50%);
+            box-shadow: 0 0 10px var(--netflix-red);
+            border-radius: 4px;
+        }
+
+        /* --- QUIZ SYSTEM --- */
+        .quiz-container {
+            text-align: left;
+            width: 100%;
+            max-width: 600px;
+        }
+        .quiz-q {
+            font-size: 1.3rem;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+        .option-btn {
+            background: #222;
+            border: 2px solid #444;
+            color: white;
+            padding: 14px;
+            width: 100%;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            text-align: left;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .option-btn:hover {
+            background: #333;
+            border-color: var(--neon-blue);
+        }
+
+        /* --- CONFETTI & OVERLAYS --- */
+        .confetti-cannon {
+            position: absolute;
+            pointer-events: none;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            z-index: 99;
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            z-index: 100;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal {
+            background: #1f1f1f;
+            border: 2px solid #333;
+            border-radius: 12px;
+            padding: 25px;
+            max-width: 480px;
+            width: 90%;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+        .modal h2 {
+            color: var(--netflix-red);
+            margin-bottom: 15px;
+        }
+        .modal ul {
+            text-align: left;
+            margin-bottom: 20px;
+            list-style: none;
+        }
+        .modal li {
+            margin-bottom: 12px;
+            font-size: 1.05rem;
+            color: #ddd;
+        }
+
+        .stars {
+            font-size: 2.5rem;
+            color: #ffca28;
+            margin: 15px 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="cell-bg" id="cellBg"></div>
+
+    <!-- MAIN MENU -->
+    <div class="screen active" id="menuScreen">
+        <h1>BioFlix</h1>
+        <p class="subtitle" style="color: var(--netflix-red); font-weight: bold; margin-bottom: 5px; letter-spacing: 2px;">MITOSIS CHALLENGE</p>
+        <p class="subtitle">Help healthy cells complete mitosis correctly before cancer cells take over!</p>
+        <div class="btn-group">
+            <button class="btn" onclick="startGame()">▶ Start Game</button>
+            <button class="btn btn-secondary" onclick="openModal('instructionsModal')">📖 Simple Instructions</button>
+            <button class="btn btn-secondary" onclick="openModal('achievementsModal')">🏆 Achievements</button>
+        </div>
+    </div>
+
+    <!-- GAMEPLAY SCREEN -->
+    <div class="screen" id="gameScreen">
+        <div class="hud">
+            <div class="hud-item">Stage: <span id="stageName">Prophase</span></div>
+            <div class="hud-item">Timer: <span id="timerText">60s</span></div>
+            <div class="hud-item">Score: <span id="scoreText">0</span></div>
+            <div class="hud-item">Lives: <span id="livesText">❤❤❤</span></div>
+        </div>
+        <div class="progress-container">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+
+        <div class="game-container" id="workspace"></div>
+
+        <div class="fact-box">
+            <strong>Science Check:</strong> <span id="factText">Loading phase data...</span>
+        </div>
+    </div>
+
+    <!-- LEVEL SUCCESS OVERLAY -->
+    <div class="overlay" id="successOverlay">
+        <h2 style="color: var(--neon-green); font-size: 2.5rem; margin-bottom: 15px;">Stage Replicated!</h2>
+        <p id="overlayFact" style="max-width: 500px; margin-bottom: 25px; color: #ddd;"></p>
+        <button class="btn" onclick="nextLevel()">Next Stage ▶</button>
+        <canvas class="confetti-cannon" id="confettiCanvas"></canvas>
+    </div>
+
+    <!-- VICTORY FINAL SCREEN -->
+    <div class="screen" id="victoryScreen">
+        <h1>🎉 Congratulations!</h1>
+        <div class="stars" id="finalStars">★★★</div>
+        <p class="subtitle" style="color: white; max-width: 600px;">
+            You successfully guided a healthy cell through mitosis. Healthy cells divide in a controlled way for growth and repair. Cancer begins when damaged cells ignore checkpoints and continue dividing uncontrollably.
+        </p>
+        <div class="hud" style="max-width: 400px; margin-bottom: 25px;">
+            <div class="hud-item" style="width: 100%;">Final Score: <span id="finalScore">0</span></div>
+        </div>
+        <div class="btn-group">
+            <button class="btn btn-secondary" onclick="resetToMenu()">Play Again</button>
+        </div>
+    </div>
+
+    <!-- DIRECT/SIMPLE INSTRUCTIONS MODAL -->
+    <div class="overlay" id="instructionsModal" style="display:none;" onclick="closeModal('instructionsModal')">
+        <div class="modal" onclick="event.stopPropagation()">
+            <h2>What to Do:</h2>
+            <ul>
+                <li>🧬 <strong>Stage 1 (Prophase):</strong> Drag two loose lines together inside the blue circle to make X-shaped chromosomes.</li>
+                <li>🎯 <strong>Stage 2 (Metaphase):</strong> Line up all the X chromosomes perfectly straight along the bright green center line.</li>
+                <li>↔️ <strong>Stage 3 (Anaphase):</strong> Drag the split chromatids away from the center to the top and bottom poles.</li>
+                <li>📦 <strong>Stage 4 (Telophase):</strong> Drag the blue circles around the top and bottom chromosome groups.</li>
+                <li>✂️ <strong>Stage 5 (Cytokinesis):</strong> Drag the red bar inward to pinch and separate the cells.</li>
+            </ul>
+            <button class="btn btn-secondary" onclick="closeModal('instructionsModal')">Got it!</button>
+        </div>
+    </div>
+
+    <!-- ACHIEVEMENTS MODAL -->
+    <div class="overlay" id="achievementsModal" style="display:none;" onclick="closeModal('achievementsModal')">
+        <div class="modal" onclick="event.stopPropagation()">
+            <h2>Achievement Board</h2>
+            <ul>
+                <li>🔬 <strong>First Division:</strong> Completed Prophase successfully.</li>
+                <li>🧬 <strong>Master Geneticist:</strong> Finished all stages without losing a life.</li>
+                <li>🛑 <strong>Oncology Guard:</strong> Stopped the cancer cell at the final checkpoint.</li>
+            </ul>
+            <button class="btn btn-secondary" onclick="closeModal('achievementsModal')">Close</button>
+        </div>
+    </div>
+
+    <!-- GAME CODE ENGINE -->
+    <script>
+        let currentLevel = 1;
+        let score = 0;
+        let lives = 3;
+        let timer;
+        let timeLeft = 60;
+        let activeDragElement = null;
+        let dragOffset = { x: 0, y: 0 };
+        let prophaseXCount = 0;
+
+        const levelData = {
+            1: { name: "Prophase Challenge", fact: "During Prophase, raw genetic material condenses. Cross matching threads inside the nucleus to form 3 distinct X-shaped chromosomes.", time: 60 },
+            2: { name: "Metaphase Challenge", fact: "Chromosomes line up horizontally straight along the equatorial plate in the middle of the cell.", time: 60 },
+            3: { name: "Anaphase Challenge", fact: "Sister chromatids split apart! Spindle fibers pull the separated V-shaped chromatids away toward opposite poles.", time: 45 },
+            4: { name: "Telophase Challenge", fact: "Two new nuclear envelopes reform around the separated groups of chromosomes at both ends.", time: 45 },
+            5: { name: "Cytokinesis Challenge", fact: "The cytoplasm pinches down the middle to finally divide into two identical daughter cells.", time: 30 },
+            6: { name: "Final Boss: Cancer Checkpoint", fact: "Cells have checkpoints to stop mutations. Bypassing checkpoints can cause cells to replicate out of control.", time: 60 }
+        };
+
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+        function startGame() {
+            currentLevel = 1;
+            score = 0;
+            lives = 3;
+            showScreen('gameScreen');
+            loadLevel(currentLevel);
+        }
+
+        function loadLevel(lvl) {
+            clearInterval(timer);
+            if(lvl > 6) { showVictoryScreen(); return; }
+
+            document.getElementById('stageName').innerText = levelData[lvl].name;
+            document.getElementById('factText').innerText = levelData[lvl].fact;
+            document.getElementById('scoreText').innerText = score;
+            document.getElementById('livesText').innerText = "❤".repeat(lives);
+            document.getElementById('progressBar').style.width = ((lvl - 1) / 6 * 100) + '%';
+            
+            timeLeft = levelData[lvl].time;
+            document.getElementById('timerText').innerText = timeLeft + 's';
+            
+            timer = setInterval(() => {
+                timeLeft--;
+                document.getElementById('timerText').innerText = timeLeft + 's';
+                if(timeLeft <= 0) handleFailure("Out of time!");
+            }, 1000);
+
+            buildLevelWorkspace(lvl);
+        }
+
+        function buildLevelWorkspace(lvl) {
+            const space = document.getElementById('workspace');
+            space.innerHTML = ''; 
+
+            if(lvl === 1) {
+                prophaseXCount = 0;
+                const cell = document.createElement('div');
+                cell.className = 'cell-membrane-interaction';
+                
+                const nucleus = document.createElement('div');
+                nucleus.className = 'nucleus-zone';
+                nucleus.id = 'targetNucleus';
+                cell.appendChild(nucleus);
+                space.appendChild(cell);
+
+                for(let i=0; i<3; i++) {
+                    const sL = document.createElement('div');
+                    sL.className = 'chromatin-strand strand-left';
+                    sL.dataset.pairId = i;
+                    sL.style.top = (50 + Math.random() * 40) + 'px';
+                    sL.style.left = (40 + i * 110) + 'px';
+                    setupDragDrop(sL, () => checkProphaseCrossing());
+                    cell.appendChild(sL);
+
+                    const sR = document.createElement('div');
+                    sR.className = 'chromatin-strand strand-right';
+                    sR.dataset.pairId = i;
+                    sR.style.bottom = (50 + Math.random() * 40) + 'px';
+                    sR.style.left = (60 + i * 110) + 'px';
+                    setupDragDrop(sR, () => checkProphaseCrossing());
+                    cell.appendChild(sR);
+                }
+            } 
+            else if(lvl === 2) {
+                // Metaphase: Horizontal Center Alignment with Visible Guide Line
+                const cell = document.createElement('div');
+                cell.className = 'cell-membrane-interaction';
+                
+                const plate = document.createElement('div');
+                plate.className = 'metaphase-plate';
+                cell.appendChild(plate);
+                
+                cell.appendChild(document.createElement('div')).className = 'spindle-pole-top';
+                cell.appendChild(document.createElement('div')).className = 'spindle-pole-bottom';
+                space.appendChild(cell);
+
+                for(let i=0; i<3; i++) {
+                    const chr = document.createElement('div');
+                    chr.className = 'chromosome';
+                    chr.innerHTML = '<div class="chr-x"></div>';
+                    chr.style.left = (80 + i * 110) + 'px';
+                    chr.style.top = (Math.random() > 0.5 ? 50 : 330) + 'px';
+                    
+                    setupDragDrop(chr, (el) => {
+                        const bounds = el.getBoundingClientRect();
+                        const cellBounds = cell.getBoundingClientRect();
+                        const currentY = bounds.top - cellBounds.top + (bounds.height/2);
+                        const targetY = cellBounds.height / 2;
+
+                        // Increased detection window slightly for smoother alignment snap
+                        if(Math.abs(currentY - targetY) < 35) {
+                            el.style.transform = 'none';
+                            el.style.top = (targetY - (bounds.height/2)) + 'px';
+                            el.style.pointerEvents = 'none';
+                            score += 50;
+                            checkMetaphaseCompletion();
+                        } else {
+                            el.style.transform = 'translate(0px, 0px)';
+                        }
+                    });
+                    cell.appendChild(chr);
+                }
+            }
+            else if(lvl === 3) {
+                // Anaphase: Pull Chromatids away from center vertically
+                const cell = document.createElement('div');
+                cell.className = 'cell-membrane-interaction';
+                cell.appendChild(document.createElement('div')).className = 'spindle-pole-top';
+                cell.appendChild(document.createElement('div')).className = 'spindle-pole-bottom';
+                space.appendChild(cell);
+
+                // Add target boundaries
+                const topZone = document.createElement('div');
+                topZone.style = "position:absolute; top:40px; width:100%; height:80px;";
+                const botZone = document.createElement('div');
+                botZone.style = "position:absolute; bottom:40px; width:100%; height:80px;";
+                cell.appendChild(topZone);
+                cell.appendChild(botZone);
+
+                // Spawn 3 pulling up, 3 pulling down
+                for(let i=0; i<6; i++) {
+                    const chrV = document.createElement('div');
+                    chrV.className = 'chromatid-v';
+                    const isUp = i % 2 === 0;
+                    chrV.innerHTML = `<div class="v-shape ${isUp ? 'pull-up' : 'pull-down'}"></div>`;
+                    chrV.style.left = (90 + Math.floor(i/2) * 110) + 'px';
+                    chrV.style.top = (220 + (isUp ? -20 : 10)) + 'px';
+                    chrV.dataset.dir = isUp ? "up" : "down";
+
+                    setupDragDrop(chrV, (el) => {
+                        const b = el.getBoundingClientRect();
+                        const cBounds = cell.getBoundingClientRect();
+                        const relY = b.top - cBounds.top;
+
+                        if((el.dataset.dir === "up" && relY < 120) || (el.dataset.dir === "down" && relY > 280)) {
+                            el.style.pointerEvents = 'none';
+                            score += 50;
+                            checkAnaphaseCompletion();
+                        } else {
+                            deductLife();
+                            el.style.transform = 'translate(0px, 0px)';
+                        }
+                    });
+                    cell.appendChild(chrV);
+                }
+            }
+            else if(lvl === 4) {
+                // Telophase Screen Construction
+                const cell = document.createElement('div');
+                cell.className = 'telophase-cell';
+                cell.innerHTML = '<div style="font-size:1.2rem;">🧬 Loose DNA</div><div style="font-size:1.2rem;">🧬 Loose DNA</div>';
+                space.appendChild(cell);
+                
+                for(let i=0; i<2; i++) {
+                    const envelope = document.createElement('div');
+                    envelope.className = 'telo-nucleus';
+                    envelope.style.position = 'absolute';
+                    envelope.style.left = '50px';
+                    envelope.style.top = (i === 0 ? '300px' : '20px') + 'px';
+                    
+                    setupDragDrop(envelope, (el) => {
+                        const b = el.getBoundingClientRect();
+                        const cBounds = cell.getBoundingClientRect();
+                        const relY = b.top - cBounds.top;
+                        
+                        let targetY = i === 0 ? 35 : 275; 
+                        if(Math.abs(relY - targetY) < 50) {
+                            el.style.transform = 'none';
+                            el.style.top = targetY + 'px';
+                            el.style.left = '50px';
+                            el.style.pointerEvents = 'none';
+                            checkTelophaseCompletion();
+                        } else {
+                            el.style.transform = 'translate(0px, 0px)';
+                        }
+                    });
+                    cell.appendChild(envelope);
+                }
+            }
+            else if(lvl === 5) {
+                const container = document.createElement('div');
+                container.className = 'cytokinesis-container';
+                const cell = document.createElement('div');
+                cell.className = 'pinch-cell';
+                cell.innerHTML = '<div style="color:#2c3e50; font-weight:bold;">Cell A</div><div style="color:#2c3e50; font-weight:bold;">Cell B</div><div class="pinch-handle" id="sliderHandle"></div>';
+                container.appendChild(cell);
+                space.appendChild(container);
+
+                setupDragDrop(document.getElementById('sliderHandle'), () => {
+                    score += 200;
+                    triggerPhaseSuccess();
+                });
+            }
+            else if(lvl === 6) {
+                const quizBox = document.createElement('div');
+                quizBox.className = 'quiz-container';
+                quizBox.innerHTML = `
+                    <div class="quiz-q">Critical Checkpoint: What happens if damaged cells skip checkpoints and continue dividing?</div>
+                    <button class="option-btn" onclick="checkQuizAnswer(false)">A. Healthy and normal growth</button>
+                    <button class="option-btn" onclick="checkQuizAnswer(true)">B. Cancer cells may develop uncontrollably</button>
+                    <button class="option-btn" onclick="checkQuizAnswer(false)">C. More oxygen is produced for the body</button>
+                    <button class="option-btn" onclick="checkQuizAnswer(false)">D. The cells become structurally stronger</button>
+                `;
+                space.appendChild(quizBox);
+            }
+        }
+
+        function setupDragDrop(element, onDropCallback) {
+            element.addEventListener('mousedown', startDrag);
+            element.addEventListener('touchstart', startDrag, { passive: false });
+
+            function startDrag(e) {
+                e.preventDefault();
+                activeDragElement = element;
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                
+                const transform = element.style.transform;
+                let currentX = 0, currentY = 0;
+                if(transform && transform.includes('translate')) {
+                    const matches = transform.match(/-?\d+/g);
+                    if(matches) { currentX = parseInt(matches[0]); currentY = parseInt(matches[1]); }
+                }
+                dragOffset.x = clientX - currentX;
+                dragOffset.y = clientY - currentY;
+
+                document.addEventListener('mousemove', dragMove);
+                document.addEventListener('touchmove', dragMove, { passive: false });
+                document.addEventListener('mouseup', endDrag);
+                document.addEventListener('touchend', endDrag);
+            }
+
+            function dragMove(e) {
+                if (!activeDragElement) return;
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                activeDragElement.style.transform = `translate(${clientX - dragOffset.x}px, ${clientY - dragOffset.y}px)`;
+            }
+
+            function endDrag() {
+                document.removeEventListener('mousemove', dragMove);
+                document.removeEventListener('touchmove', dragMove);
+                document.removeEventListener('mouseup', endDrag);
+                document.removeEventListener('touchend', endDrag);
+                if (activeDragElement) {
+                    onDropCallback(activeDragElement);
+                    activeDragElement = null;
+                }
+            }
+        }
+
+        function checkProphaseCrossing() {
+            const nucleus = document.getElementById('targetNucleus').getBoundingClientRect();
+            const lefts = document.querySelectorAll('.strand-left');
+            const rights = document.querySelectorAll('.strand-right');
+
+            lefts.forEach(l => {
+                if (l.style.display === 'none') return;
+                const lb = l.getBoundingClientRect();
+                
+                if (lb.left > nucleus.left && lb.right < nucleus.right && lb.top > nucleus.top && lb.bottom < nucleus.bottom) {
+                    rights.forEach(r => {
+                        if (r.style.display === 'none' || l.dataset.pairId !== r.dataset.pairId) return;
+                        const rb = r.getBoundingClientRect();
+                        
+                        if (!(lb.right < rb.left || lb.left > rb.right || lb.bottom < rb.top || lb.top > rb.bottom)) {
+                            l.style.display = 'none';
+                            r.style.display = 'none';
+                            
+                            const parent = document.querySelector('.cell-membrane-interaction');
+                            const chr = document.createElement('div');
+                            chr.className = 'chromosome';
+                            chr.innerHTML = '<div class="chr-x"></div>';
+                            
+                            const pb = parent.getBoundingClientRect();
+                            chr.style.left = (lb.left - pb.left) + 'px';
+                            chr.style.top = (lb.top - pb.top) + 'px';
+                            chr.style.pointerEvents = 'none';
+                            parent.appendChild(chr);
+                            
+                            prophaseXCount++;
+                            score += 50;
+                            document.getElementById('scoreText').innerText = score;
+                            
+                            if (prophaseXCount >= 3) triggerPhaseSuccess();
+                        }
+                    });
+                }
+            });
+        }
+
+        function checkMetaphaseCompletion() {
+            let aligned = 0;
+            document.querySelectorAll('.chromosome').forEach(c => {
+                if(c.style.pointerEvents === 'none') aligned++;
+            });
+            if(aligned >= 3) { score += 50; triggerPhaseSuccess(); }
+        }
+
+        function checkAnaphaseCompletion() {
+            let separated = 0;
+            document.querySelectorAll('.chromatid-v').forEach(c => {
+                if(c.style.pointerEvents === 'none') separated++;
+            });
+            if(separated >= 6) { score += 100; triggerPhaseSuccess(); }
+        }
+
+        function checkTelophaseCompletion() {
+            let placed = 0;
+            document.querySelectorAll('.telo-nucleus').forEach(n => {
+                if(n.style.pointerEvents === 'none') placed++;
+            });
+            if(placed >= 2) { score += 100; triggerPhaseSuccess(); }
+        }
+
+        function checkQuizAnswer(isCorrect) {
+            if(isCorrect) {
+                score += 200;
+                triggerPhaseSuccess();
+            } else {
+                deductLife();
+                alert("Incorrect response! Damaged cells are dividing uncontrollably.");
+            }
+        }
+
+        function deductLife() {
+            lives--;
+            document.getElementById('livesText').innerText = "❤".repeat(lives);
+            if(lives <= 0) handleFailure("Cell lost too many lives!");
+        }
+
+        function handleFailure(msg) {
+            clearInterval(timer);
+            alert(`🔬 Mitosis Error: ${msg}\nRestarting optimization sequence.`);
+            startGame();
+        }
+
+        function triggerPhaseSuccess() {
+            clearInterval(timer);
+            document.getElementById('overlayFact').innerText = levelData[currentLevel].fact;
+            document.getElementById('successOverlay').style.display = 'flex';
+            runConfetti();
+        }
+
+        function nextLevel() {
+            document.getElementById('successOverlay').style.display = 'none';
+            currentLevel++;
+            loadLevel(currentLevel);
+        }
+
+        function showVictoryScreen() {
+            showScreen('victoryScreen');
+            document.getElementById('finalScore').innerText = score;
+            document.getElementById('finalStars').innerText = score > 800 ? "★★★" : (score > 500 ? "★★☆" : "★☆☆");
+        }
+
+        function resetToMenu() { showScreen('menuScreen'); }
+
+        function runConfetti() {
+            const canvas = document.getElementById('confettiCanvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+            let p = [];
+            for(let i=0; i<50; i++) {
+                p.push({ x: canvas.width/2, y: canvas.height/2, vx: (Math.random()-0.5)*10, vy: (Math.random()-0.5)*10-2, size: Math.random()*5+3 });
+            }
+            function frame() {
+                ctx.clearRect(0,0,canvas.width,canvas.height);
+                p.forEach(part => {
+                    part.x += part.vx; part.y += part.vy; part.vy += 0.15;
+                    ctx.fillStyle = 'var(--neon-blue)';
+                    ctx.fillRect(part.x, part.y, part.size, part.size);
+                });
+                if(document.getElementById('successOverlay').style.display === 'flex') requestAnimationFrame(frame);
+            }
+            frame();
+        }
+
+        const bg = document.getElementById('cellBg');
+        for(let i=0; i<10; i++) {
+            const o = document.createElement('div');
+            o.className = 'organelle';
+            o.style.width = o.style.height = (Math.random()*40+20)+'px';
+            o.style.top = Math.random()*100+'vh'; o.style.left = Math.random()*100+'vw';
+            bg.appendChild(o);
+        }
+    </script>
+</body>
+</html>
